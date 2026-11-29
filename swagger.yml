@@ -130,6 +130,96 @@ paths:
           description: Account not found for the authenticated user
         '500':
           description: Server configuration or database error
+  /transactions/recipient:
+    get:
+      summary: Find a recipient account by email
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: email
+          required: true
+          schema:
+            type: string
+            format: email
+      responses:
+        '200':
+          description: Recipient account found
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accountId]
+                properties:
+                  accountId:
+                    type: string
+        '400':
+          description: Invalid email
+        '401':
+          description: Missing, invalid or expired bearer token
+        '404':
+          description: Recipient account unavailable
+        '409':
+          description: Email matches multiple accounts
+  /transactions:
+    get:
+      summary: List the authenticated user's incoming and outgoing transfers
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Transfer history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transfer'
+        '401':
+          description: Missing, invalid or expired bearer token
+    post:
+      summary: Transfer funds from an account owned by the authenticated user
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [senderEmail, receiverEmail, amount]
+              properties:
+                senderEmail:
+                  type: string
+                  format: email
+                receiverEmail:
+                  type: string
+                  format: email
+                amount:
+                  type: string
+                  example: '25.00'
+      responses:
+        '201':
+          description: Transfer completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transfer'
+        '400':
+          description: Invalid email or amount, or matching accounts
+        '401':
+          description: Missing, invalid or expired bearer token
+        '404':
+          description: Sender or recipient account unavailable
+        '409':
+          description: Multiple accounts for an email, insufficient funds or recipient balance limit exceeded
+
 components:
   securitySchemes:
     bearerAuth:
@@ -137,6 +227,25 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    Transfer:
+      type: object
+      required: [id, senderId, receiverId, amount, date, transactionState]
+      properties:
+        id:
+          type: string
+        senderId:
+          type: string
+        receiverId:
+          type: string
+        amount:
+          type: string
+          example: '25.00'
+        date:
+          type: string
+          format: date-time
+        transactionState:
+          type: string
+          example: completed
     Account:
       type: object
       required: [id, userId, balance, openedAt]

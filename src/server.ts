@@ -10,6 +10,7 @@ import { createHealthRoutes } from './routes/health.routes';
 import { errorHandler } from './middleware/error.middleware';
 import { createAuthRoutes } from './routes/auth.routes';
 import { createAccountRoutes } from './routes/account.routes';
+import { createTransactionRoutes } from './routes/transaction.routes';
 
 dotenv.config();
 
@@ -27,6 +28,7 @@ app.use(express.json());
   
 app.use('/api/auth', createAuthRoutes());
 app.use('/api', createAccountRoutes());
+app.use('/api', createTransactionRoutes());
 app.use('/', createHealthRoutes());
 
 // Valider avec l'AI pourquoi j'avais une erreur quand je lancais, change le .join(__dirname, '../swagger.yml') par path.resolve('swagger.yml') et ça a marché

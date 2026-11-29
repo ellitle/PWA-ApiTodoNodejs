@@ -41,8 +41,6 @@ export class UserRepository {
     });
   }
 
-
-  
   private mapToUser(row: any): User {
     return {
       id: row.id,
