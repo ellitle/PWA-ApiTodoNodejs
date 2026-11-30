@@ -3,7 +3,7 @@ info:
   title: Bank API
   version: 1.0.0
 servers:
-- url: http://localhost:3001/api/
+- url: /api
 paths:
   /auth/register:
     post:
@@ -163,7 +163,7 @@ paths:
           description: Recipient account unavailable
         '409':
           description: Email matches multiple accounts
-  /transactions:
+  /transactions/getTransactions:
     get:
       summary: List the authenticated user's incoming and outgoing transfers
       tags:
@@ -181,6 +181,7 @@ paths:
                   $ref: '#/components/schemas/Transfer'
         '401':
           description: Missing, invalid or expired bearer token
+  /transactions/payment:
     post:
       summary: Transfer funds from an account owned by the authenticated user
       tags:

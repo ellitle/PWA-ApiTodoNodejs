@@ -22,15 +22,15 @@ Le fichier `.env` contient des secrets et doit rester ignoré par Git.
 | POST | `/api/auth/logout` | Se déconnecter |
 | GET | `/api/accounts` | Lister ses comptes (JWT requis) |
 | GET | `/api/transactions/recipient?email=...` | Trouver le compte d'un destinataire (JWT requis) |
-| POST | `/api/transactions` | Transférer entre deux comptes (JWT requis) |
-| GET | `/api/transactions` | Lister ses transferts reçus et envoyés (JWT requis) |
+| POST | `/api/transactions/payment` | Transférer entre deux comptes (JWT requis) |
+| GET | `/api/transactions/getTransactions` | Lister ses transferts reçus et envoyés (JWT requis) |
 | GET | `/ping` | Vérifier le serveur |
 | GET | `/health` | Vérifier le serveur et MariaDB |
 
 Swagger est disponible à `/swagger` en développement uniquement.
 
 Pour tester un transfert, envoie `senderEmail`, `receiverEmail` et un montant
-tel que `"25.00"` dans `amount` à `POST /api/transactions`. Le courriel
+tel que `"25.00"` dans `amount` à `POST /api/transactions/payment`. Le courriel
 émetteur doit correspondre au JWT. Le transfert renvoie HTTP 409 si un
 courriel correspond à plusieurs comptes. Si ta base locale existait avant l'ajout des transferts,
 applique le schéma avec `npm run db:push` pour créer la table `transaction`.
