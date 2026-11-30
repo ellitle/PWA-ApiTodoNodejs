@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { TransactionController } from '../controllers/transaction.controller';
-import { isHotel } from '../middleware/verification.middleware';
+import { isValid } from '../middleware/verification.middleware';
 
 export const createTransactionRoutes = (): Router => {
   const transactionController = new TransactionController();
@@ -8,7 +8,7 @@ export const createTransactionRoutes = (): Router => {
 
   router.get('/transactions/recipient', transactionController.findReceiver);
   router.get('/transactions/getTransactions', transactionController.getUserTransactions);
-  router.post('/transactions/payment', isHotel, transactionController.createTransaction);
+  router.post('/transactions/payment', isValid, transactionController.createTransaction);
   return router;
 };
   

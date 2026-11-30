@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { isHotel } from '../middleware/verification.middleware';
+import { isValid } from '../middleware/verification.middleware';
 
 export const createHotelRoutes = (): Router => {
   const router = Router();
 
-  router.post('/verify', isHotel, (req, res) => {
+  router.post('/verify', isValid, (req, res) => {
     res.json({ verified: true });
   });
 
