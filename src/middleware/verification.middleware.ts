@@ -13,7 +13,7 @@ export const isValid = (req: Request, res: Response, next: NextFunction): void =
 
   const isQuadrivago = appId === process.env.Quadrivago_App_ID && clientId === process.env.Quadrivago_Client_ID;
 
-  if (!isHotel || !isQuadrivago) {
+  if (!isHotel && !isQuadrivago) {
     res.status(401).json({ error: 'Wrong app Id or client Id' });
     return;
   }
