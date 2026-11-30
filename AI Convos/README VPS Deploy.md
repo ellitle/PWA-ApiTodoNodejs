@@ -25,11 +25,12 @@ current development branch is `feat/1-add-register-login`).
 2. Create the MariaDB database and application user, and apply the schema before
    deploying. Schema changes are deliberately a separate operation; this workflow
    does not run `db:push` or migrations against production.
-3. Configure the GitHub secrets listed below. The workflow generates
-   `/etc/bank.env` on every deployment with root ownership and mode 600.
-   Systemd reads it before starting the API as `www-data`. It sets
-   `NODE_ENV=production` and `PORT=3001` to match the startup probe and reverse proxy.
-   You do not need to create this file manually.
+3. Configure the GitHub SSH secrets listed below. Create `/etc/bank.env` once
+   on the VPS using `deploy/bank.env.example` as a template, or keep the existing
+   file. Set its owner to `root:root` and its permissions to `600`. Systemd reads
+   it before starting the API as `www-data`. Keep `NODE_ENV=production` and
+   `PORT=3001` to match the startup probe and reverse proxy. After editing this
+   file on a running installation, run `sudo systemctl restart bank`.
 4. Copy `deploy/bank.service` to `/etc/systemd/system/bank.service`.
    If the previous API runs as `cleantodo`, stop and disable that service before
    the first deployment so it does not occupy port 3001. Run:
@@ -49,11 +50,8 @@ current development branch is `feat/1-add-register-login`).
 ## Nginx and bank.jhinsama.com (one-time setup)
 
 The deployment creates `/var/www/bank/releases/<release-id>`, including missing
-parent directories, and the `/var/www/bank/current` symlink. It also creates
-`/etc/bank.env`. You do not need to create these yourself. It does not install
-Node.js, the systemd unit, Nginx, DNS records, or a TLS certificate.
-The `bank.service` check happens before directory creation, so complete the
-one-time service setup first.
+parent directories, and the `/var/www/bank/current` symlink. It checks for
+`bank.service` and `/etc/bank.env` before creating the release directory.
 
 In the DNS settings for `jhinsama.com`, point an `A` record named `bank` at the
 VPS's public IPv4 address. If an `AAAA` record exists, it must also point to this
@@ -111,8 +109,13 @@ Add these repository Actions secrets:
 | `USERNAME` | SSH deployment user |
 | `SSH_KEY` | Private SSH key |
 | `SSH_PASSPHRASE` | Key passphrase, if the key has one |
-| `DB_CONNECTION_STRING` | MySQL URL: `mysql://bank_api:password@127.0.0.1:3306/ScammistanBank` |
-| `JWT_KEY` | Secret used to sign and verify JWTs |
+
+## VPS environment
+
+Set `DB_CONNECTION_STRING` and `JWT_KEY` in `/etc/bank.env` on the VPS.
+For each partner you enable, set both of its variables in that file
+(`Hotel_App_ID` and `Hotel_Client_ID`, or `Quadrivago_App_ID` and
+`Quadrivago_Client_ID`).
 
 The API and Drizzle CLI use `DB_CONNECTION_STRING`; authentication uses `JWT_KEY`.
 Use a MySQL URL, not a .NET-style `Server=...;Database=...` string. Percent-encode
@@ -122,15 +125,13 @@ variable names in `.env`; see `.env.example`.
 
 ## Deployment behavior
 
-The workflow uploads only `dist`, the npm manifests, and `swagger.yml` into a new
-release directory, plus a temporary environment file generated from GitHub secrets.
-It installs production dependencies on Linux before changing
-the `current` symlink and restarting `bank`. It preserves previous releases
-and rolls back both the symlink and `/etc/bank.env` if restart or the `/ping`
-startup probe fails. The temporary environment file is deleted after installation;
-the previous environment backup is deleted after success. Remove
-unused release directories periodically, preserving the current and rollback
-releases. Concurrent deployments are serialized.
+The workflow uploads `dist`, the npm manifests, and `swagger.yml` into a new
+release directory. It installs production dependencies on Linux before changing
+the `current` symlink and restarting `bank` with the VPS configuration. If
+restart or the `/ping` startup probe fails, the workflow restores the previous
+release when one is available. Both releases use the same `/etc/bank.env`.
+Remove unused release directories periodically, preserving the current and
+rollback releases. Concurrent deployments are serialized.
 
 `npm run build` writes `dist/package.json` with `type: commonjs` because TypeScript
 currently emits CommonJS while the source package uses ES modules. The VPS runs

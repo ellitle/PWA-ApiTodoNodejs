@@ -46,12 +46,6 @@ jobs:
           npm ci
           npm test
 
-      - name: Prepare API environment from secrets
-        env:
-          DB_CONNECTION_STRING: ${{ secrets.DB_CONNECTION_STRING }}
-          JWT_KEY: ${{ secrets.JWT_KEY }}
-        run: node deploy/write-env.cjs
-
       - name: Prepare release directory
         uses: appleboy/ssh-action@v1
         env:
@@ -69,6 +63,10 @@ jobs:
             command -v curl
             test "$(node -p 'process.versions.node.split(".")[0]')" = 24
             sudo -n test -f /etc/systemd/system/bank.service
+            if ! sudo -n test -f /etc/bank.env; then
+              echo "Create /etc/bank.env on the VPS before deploying." >&2
+              exit 1
+            fi
             sudo -n install -d -m 755 -o "$(id -un)" -g "$(id -gn)" "/var/www/bank/releases/$RELEASE_ID"
 
       - name: Upload compiled API
@@ -78,7 +76,7 @@ jobs:
           username: ${{ secrets.USERNAME }}
           key: ${{ secrets.SSH_KEY }}
           passphrase: ${{ secrets.SSH_PASSPHRASE }}
-          source: "dist,package.json,package-lock.json,swagger.yml,bank.env"
+          source: "dist,package.json,package-lock.json,swagger.yml"
           target: /var/www/bank/releases/${{ env.RELEASE_ID }}
 
       - name: Install production dependencies and restart Bank API
@@ -95,27 +93,12 @@ jobs:
           script: |
             set -eu
             release="/var/www/bank/releases/$RELEASE_ID"
-            trap 'sudo -n rm -f "$release/bank.env"' EXIT
             cd "$release"
-            sudo -n chown root:root "$release/bank.env"
-            sudo -n chmod 600 "$release/bank.env"
             npm ci --omit=dev
             sudo -n chown -R www-data:www-data "$release/dist" "$release/node_modules" "$release/package.json" "$release/package-lock.json" "$release/swagger.yml"
 
             previous=$(readlink -f /var/www/bank/current || true)
-            env_backup=$(sudo -n mktemp /etc/bank.env.backup.XXXXXX)
-            had_env=false
-            if sudo -n test -f /etc/bank.env; then
-              sudo -n cp /etc/bank.env "$env_backup"
-              had_env=true
-            fi
             rollback() {
-              if [ "$had_env" = true ]; then
-                sudo -n mv -f "$env_backup" /etc/bank.env
-              else
-                sudo -n rm -f /etc/bank.env "$env_backup"
-              fi
-              sudo -n rm -f "$release/bank.env" /etc/bank.env.next
               if [ -n "$previous" ] && [ -d "$previous" ]; then
                 sudo -n ln -sfn "$previous" /var/www/bank/current.next
                 sudo -n mv -Tf /var/www/bank/current.next /var/www/bank/current
@@ -125,9 +108,6 @@ jobs:
               fi
             }
             trap rollback EXIT
-            sudo -n install -m 600 -o root -g root "$release/bank.env" /etc/bank.env.next
-            sudo -n mv -f /etc/bank.env.next /etc/bank.env
-            sudo -n rm -f "$release/bank.env"
             sudo -n ln -sfn "$release" /var/www/bank/current.next
             sudo -n mv -Tf /var/www/bank/current.next /var/www/bank/current
             sudo -n systemctl restart bank
@@ -135,7 +115,6 @@ jobs:
             for attempt in $(seq 1 15); do
               if curl --fail --silent --show-error --max-time 3 http://127.0.0.1:3001/ping; then
                 sudo -n systemctl is-active --quiet bank
-                sudo -n rm -f "$env_backup"
                 trap - EXIT
                 exit 0
               fi
@@ -143,7 +122,3 @@ jobs:
             done
             sudo -n systemctl status bank --no-pager || true
             exit 1
-
-      - name: Remove runner environment file
-        if: always()
-        run: rm -f bank.env
