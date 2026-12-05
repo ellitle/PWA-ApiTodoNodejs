@@ -1,8 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
+import { AuthService, InvalidCredentialsError } from '../services/auth.service';
 import { TransactionService } from '../services/transaction.service';
+import { CreateTransactionRequest } from '../types/transaction.types';
 import jwt from 'jsonwebtoken';
 
 const transactionService = new TransactionService();
+const authService = new AuthService();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export class TransactionController {
@@ -37,17 +40,18 @@ export class TransactionController {
         }
     };
 
-    // Pour créer une transaction entre deux comptes. Elle vérifie si l'utilisateur qui envoie l'argent est bien le propriétaire du compte émetteur et si les comptes sont différents. Si tout est correct, elle crée la transaction et renvoie les détails de la transaction.
+    // Crée une transaction entre deux comptes et renvoie son identifiant.
     createTransaction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
-            const userId = this.getAuthenticatedUserId(req);
-            const { senderEmail, receiverEmail, amount } = req.body ?? {};
+            const { email, password, amount }: Partial<CreateTransactionRequest> = req.body ?? {};
 
-            if (
-                typeof senderEmail !== 'string' || !emailPattern.test(senderEmail.trim()) ||
-                typeof receiverEmail !== 'string' || !emailPattern.test(receiverEmail.trim())
-            ) {
+            if (typeof email !== 'string' || !emailPattern.test(email.trim())) {
                 res.status(400).json({ error: 'Courriel invalide' });
+                return;
+            }
+
+            if (typeof password !== 'string' || password.length === 0) {
+                res.status(400).json({ error: 'Mot de passe requis' });
                 return;
             }
 
@@ -57,13 +61,20 @@ export class TransactionController {
                 return;
             }
 
-            const transaction = await transactionService.createTransaction(userId, {
-                senderEmail: senderEmail.trim(),
-                receiverEmail: receiverEmail.trim(),
-                amount,
-            });
-            res.status(201).json(transaction);
+            const receiverEmail = res.locals.paymentRecipientEmail?.trim();
+            if (!receiverEmail || !emailPattern.test(receiverEmail)) {
+                res.status(500).json({ error: 'Courriel destinataire non configuré' });
+                return;
+            }
+
+            const user = await authService.login({ email: email.trim(), password });
+            const transactionId = await transactionService.createTransaction(user.id, receiverEmail, amount);
+            res.status(201).json({ transactionId, status: 'pending' });
         } catch (error) {
+            if (error instanceof InvalidCredentialsError) {
+                res.status(401).json({ error: 'Courriel ou mot de passe invalide' });
+                return;
+            }
             next(error);
         }
     };

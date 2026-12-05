@@ -6,6 +6,12 @@ import bcrypt from 'bcrypt';
 
 const userRepository = new UserRepository();
 
+export class InvalidCredentialsError extends Error {
+  constructor() {
+    super('Invalid email or password');
+  }
+}
+
 export class AuthService {
 
   async register(data : RegisterUserRequest): Promise<UserResponse> {
@@ -46,11 +52,11 @@ export class AuthService {
   async login(data: LoginUserRequest): Promise<UserLoginResponse> {
     const user = await userRepository.findByEmail(data.email);
     if (!user) {
-      throw new Error('Invalid email or password');
+      throw new InvalidCredentialsError();
     }
     const isPasswordValid = await bcrypt.compare(data.password, user.passwordHash);
     if (!isPasswordValid) {
-      throw new Error('Invalid email or password');
+      throw new InvalidCredentialsError();
     }
     return {
       id: user.id,

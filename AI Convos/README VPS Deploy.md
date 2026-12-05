@@ -113,9 +113,9 @@ Add these repository Actions secrets:
 ## VPS environment
 
 Set `DB_CONNECTION_STRING` and `JWT_KEY` in `/etc/bank.env` on the VPS.
-For each partner you enable, set both of its variables in that file
-(`Hotel_App_ID` and `Hotel_Client_ID`, or `Quadrivago_App_ID` and
-`Quadrivago_Client_ID`).
+For each payment partner you enable, set its credentials and recipient email in that file
+(`Hotel_App_ID`, `Hotel_Client_ID` and `Hotel_Email`, or
+`Quadrivago_App_ID`, `Quadrivago_Client_ID` and `Quadrivago_Recipient_Email`).
 
 The API and Drizzle CLI use `DB_CONNECTION_STRING`; authentication uses `JWT_KEY`.
 Use a MySQL URL, not a .NET-style `Server=...;Database=...` string. Percent-encode

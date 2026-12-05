@@ -29,5 +29,5 @@ export const transaction = mysqlTable('transaction', {
   receiverId: varchar('receiverId', { length: 36 }).notNull().references(() => account.id, { onDelete: 'restrict' }),
   amount: decimal('amount', { precision: 15, scale: 2 }).notNull(),
   date: timestamp('date').defaultNow().notNull(),
-  transactionState: varchar('transactionType', { length: 50 }).notNull(),
+  status: varchar('status', { length: 50 }).notNull(),
 });

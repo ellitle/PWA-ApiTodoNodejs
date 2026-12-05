@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { db } from '../db/connection';
 import { account, transaction } from '../db/schema';
-import NotFoundError from '../errors/NotFoundError';
 import { TransactionResponse, TransferAccounts } from '../types/transaction.types';
 
 const maxAccountBalance = '100000000.00'; // 100 millions because why not (I like money) aussi la DB est en DECIMAL(15, 2)
@@ -17,56 +16,48 @@ export class TransactionRepository {
     ));
   }
 
-  async createTransaction({ senderAccountId, receiverAccountId, amount }: TransferAccounts): Promise<TransactionResponse> {
-    const id = randomUUID();
+  async createTransaction({ senderAccountId, receiverAccountId, amount }: TransferAccounts): Promise<string> {
+    const transactionId = randomUUID();
     // conversion du string vers decimal pour la requête SQL
     const transferAmount = sql`CAST(${amount} AS DECIMAL(15, 2))`;
 
     return db.transaction(async (tx) => {
-      // Verrouiller les comptes dans le même ordre pour les virements en sens opposés.
-      for (const accountId of [senderAccountId, receiverAccountId].sort()) {
-        const [lockedAccount] = await tx.select({ id: account.id })
-          .from(account)
-          .where(eq(account.id, accountId))
-          .for('update');
-        if (!lockedAccount) {
-          throw new NotFoundError('Compte introuvable');
-        }
-      }
-
-      const [debit] = await tx.update(account)
-        .set({ balance: sql`${account.balance} - ${transferAmount}` })
+      const [sender] = await tx.select({ id: account.id }).from(account)
         .where(and(
           eq(account.id, senderAccountId),
           sql`${account.balance} >= ${transferAmount}`,
         ));
-      if (debit.affectedRows === 0) {
+      if (!sender) {
         throw Object.assign(new Error('Solde insuffisant'), { statusCode: 409 });
       }
 
-      const [credit] = await tx.update(account)
-        .set({ balance: sql`${account.balance} + ${transferAmount}` })
+      const [receiver] = await tx.select({ id: account.id }).from(account)
         .where(and(
           eq(account.id, receiverAccountId),
           sql`${account.balance} + ${transferAmount} <= CAST(${maxAccountBalance} AS DECIMAL(15, 2))`,
         ));
-      if (credit.affectedRows === 0) {
+      if (!receiver) {
         throw Object.assign(new Error('Limite du solde destinataire dépassée'), { statusCode: 409 });
       }
 
       await tx.insert(transaction).values({
-        id,
+        id: transactionId,
         senderId: senderAccountId,
         receiverId: receiverAccountId,
         amount,
-        transactionState: 'completed',
+        status: 'pending',
       });
 
-      const [createdTransaction] = await tx.select().from(transaction).where(eq(transaction.id, id)).limit(1);
-      if (!createdTransaction) {
-        throw new Error('Impossible de récupérer le virement après sa création');
-      }
-      return createdTransaction;
+      return transactionId;
     });
+  }
+
+  async confirmTransaction(transactionId: string, status: 'approved' | 'denied' | 'canceled'): Promise<void> {
+    const [result] = await db.update(transaction)
+      .set({ status })
+      .where(eq(transaction.id, transactionId));
+    if (result.affectedRows === 0) {
+      throw new Error('Impossible de mettre à jour la transaction');
+    }
   }
 }

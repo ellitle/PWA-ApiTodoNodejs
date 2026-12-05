@@ -17,6 +17,9 @@ export const isValid = (req: Request, res: Response, next: NextFunction): void =
     res.status(401).json({ error: 'Wrong app Id or client Id' });
     return;
   }
+  res.locals.paymentRecipientEmail = isHotel
+    ? process.env.Hotel_Email
+    : process.env.Quadrivago_Recipient_Email;
   next();
 };
 

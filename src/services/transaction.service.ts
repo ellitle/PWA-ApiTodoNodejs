@@ -2,7 +2,7 @@ import NotFoundError from '../errors/NotFoundError';
 import { AccountRepository } from '../repositories/account.repository';
 import { TransactionRepository } from '../repositories/transaction.repository';
 import { UserRepository } from '../repositories/user.repository';
-import { CreateTransactionRequest, TransactionResponse } from '../types/transaction.types';
+import { TransactionResponse } from '../types/transaction.types';
 
 export class TransactionService {
   constructor(
@@ -46,15 +46,9 @@ export class TransactionService {
     return this.getSingleAccountId(sender.id);
   }
 
-  // Cree la transaction entre deux comptes. Elle vérifie si l'utilisateur qui envoie l'argent est bien le propriétaire du compte émetteur et si les comptes sont différents. Si tout est correct, elle crée la transaction et renvoie les détails de la transaction.
-  async createTransaction(userId: string, data: CreateTransactionRequest): Promise<TransactionResponse> {
-    const sender = await this.userRepository.findByEmail(data.senderEmail);
-    if (!sender || sender.id !== userId) {
-      throw new NotFoundError('Compte émetteur introuvable');
-    }
-
-    const senderAccountId = await this.getSingleAccountId(sender.id);
-    const receiverAccountId = await this.findReceiverAccountId(data.receiverEmail);
+  async createTransaction(senderUserId: string, receiverEmail: string, amount: string): Promise<string> {
+    const senderAccountId = await this.getSingleAccountId(senderUserId);
+    const receiverAccountId = await this.findReceiverAccountId(receiverEmail);
     if (senderAccountId === receiverAccountId) {
       throw Object.assign(new Error('Les comptes doivent être différents'), { statusCode: 400 });
     }
@@ -62,11 +56,23 @@ export class TransactionService {
     return this.transactionRepository.createTransaction({
       senderAccountId,
       receiverAccountId,
-      amount: data.amount,
+      amount,
     });
-    
+  }
+
+  // Renvois de la transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. On peut aussi utiliser un service comme Heroku Scheduler ou AWS Lambda pour exécuter le cron job à intervalle régulier.
+  async confirmTransaction(transactionId: string, status: 'pending'): Promise<void> {
+
+
+    // return this.transactionRepository.createTransaction({
+    //   senderAccountId,
+    //   receiverAccountId,
+    //   amount: data.amount,
+    // });
   }
   
+
+
   // Pour obtenir la liste des transactions entrantes et sortantes de l'utilisateur authentifié. Elle vérifie si l'utilisateur est authentifié et renvoie la liste des transactions.
   async getUserTransactions(userId: string): Promise<TransactionResponse[]> {
     return this.transactionRepository.getUserTransactions(userId);

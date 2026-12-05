@@ -183,46 +183,65 @@ paths:
           description: Missing, invalid or expired bearer token
   /transactions/payment:
     post:
-      summary: Transfer funds from an account owned by the authenticated user
+      summary: Create a pending payment to the account configured for the partner
       tags:
         - Transactions
       security:
-        - bearerAuth: []
+        - partnerAppId: []
+          partnerClientId: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [senderEmail, receiverEmail, amount]
+              required: [email, password, amount]
               properties:
-                senderEmail:
+                email:
                   type: string
                   format: email
-                receiverEmail:
+                password:
                   type: string
-                  format: email
+                  format: password
                 amount:
                   type: string
-                  example: '25.00'
+                  example: '100.00'
       responses:
         '201':
-          description: Transfer completed
+          description: Transfer created with pending status
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Transfer'
+                type: object
+                required: [transactionId, status]
+                properties:
+                  transactionId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [pending]
         '400':
-          description: Invalid email or amount, or matching accounts
+          description: Missing partner headers, invalid payment payload, or matching accounts
         '401':
-          description: Missing, invalid or expired bearer token
+          description: Invalid partner credentials or invalid sender credentials
         '404':
           description: Sender or recipient account unavailable
         '409':
           description: Multiple accounts for an email, insufficient funds or recipient balance limit exceeded
+        '500':
+          description: Recipient email is missing or invalid in the server configuration, or a server error occurred
 
 components:
   securitySchemes:
+    partnerAppId:
+      type: apiKey
+      in: header
+      name: app-id
+    partnerClientId:
+      type: apiKey
+      in: header
+      name: client-id
     bearerAuth:
       type: http
       scheme: bearer
@@ -230,7 +249,7 @@ components:
   schemas:
     Transfer:
       type: object
-      required: [id, senderId, receiverId, amount, date, transactionState]
+      required: [id, senderId, receiverId, amount, date, status]
       properties:
         id:
           type: string
@@ -244,7 +263,7 @@ components:
         date:
           type: string
           format: date-time
-        transactionState:
+        status:
           type: string
           example: completed
     Account:
