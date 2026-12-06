@@ -83,7 +83,7 @@ export class TransactionService {
     await this.transactionRepository.confirmTransaction(transactionId, isCompleted);
 
     if (response.status !== 200) {
-      throw new Error('Impossible de confirmer la transaction auprès de Mathis');
+      throw new Error(`Mathis a répondu HTTP ${response.status} ${response.statusText}`);
     }
   }
 
@@ -92,13 +92,13 @@ export class TransactionService {
     const hotelEmail = process.env.Hotel_Email;
     const quadrivagoEmail = process.env.Quadrivago_Email;
     
+    if (!hotelEmail) {
+      throw new Error('Hotel_Email est manquant');
+    }
     if (!quadrivagoEmail) {
       throw new Error('Quadrivago_Email est manquant');
     }
 
-    if (!hotelEmail) {
-      throw new Error('Hotel_Email est manquant');
-    }
     const receiverId = await this.findReceiverAccountId(hotelEmail);
 
     const pendingTransactions = await this.transactionRepository.getPendingTransactions(receiverId);
