@@ -62,8 +62,8 @@ export class TransactionService {
 
   // Renvois de la transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. 
   async confirmTransaction(transactionId: string, status: 'approved' | 'denied'): Promise<void> {
-    const appId = process.env.Banque_App_ID;
-    const clientId = process.env.Banque_Client_ID;
+    const appId = process.env.Hotel_App_ID;
+    const clientId = process.env.Hotel_Client_ID;
 
     const response = await fetch( 
       `https://api.mathismathis.world/api/transaction/${transactionId}/completed`,
