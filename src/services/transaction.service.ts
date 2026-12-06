@@ -89,8 +89,18 @@ export class TransactionService {
 
   // Pour traiter les transactions en attente. Elle récupère toutes les transactions en attente pour le compte destinataire (Mathis) et tente de les confirmer. Si une confirmation échoue, elle log l'erreur mais continue avec les autres transactions.
   async processPendingTransactions(): Promise<void> {
-    const hotelEmail = process.env.HOTEL_EMAIL;
-    const receiverId = await this.findReceiverAccountId(hotelEmail!);
+    const hotelEmail = process.env.Hotel_Email;
+    const quadrivagoEmail = process.env.Quadrivago_Email;
+    
+    if (!quadrivagoEmail) {
+      throw new Error('Quadrivago_Email est manquant');
+    }
+
+    if (!hotelEmail) {
+      throw new Error('Hotel_Email est manquant');
+    }
+    const receiverId = await this.findReceiverAccountId(hotelEmail);
+
     const pendingTransactions = await this.transactionRepository.getPendingTransactions(receiverId);
 
     for (const { id } of pendingTransactions) {

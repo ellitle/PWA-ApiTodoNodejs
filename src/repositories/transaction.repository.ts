@@ -61,6 +61,7 @@ export class TransactionRepository {
     }
   }
 
+  // Pour obtenir la liste des transactions en attente pour un compte donné.
   async getPendingTransactions(receiverId: string): Promise<{ id: string }[]> {
     return db.select({ id: transaction.id })
     .from(transaction)
