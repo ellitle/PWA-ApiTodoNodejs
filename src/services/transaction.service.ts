@@ -6,7 +6,7 @@ import { TransactionResponse } from '../types/transaction.types';
 
 export class TransactionService {
   constructor(
-    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'createTransaction'> = new TransactionRepository(),
+    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'createTransaction' | 'confirmTransaction'> = new TransactionRepository(),
     private readonly accountRepository: Pick<AccountRepository, 'findByUserId'> = new AccountRepository(),
     private readonly userRepository: Pick<UserRepository, 'findByEmail'> = new UserRepository(),
   ) {}
@@ -60,19 +60,33 @@ export class TransactionService {
     });
   }
 
-  // Renvois de la transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. On peut aussi utiliser un service comme Heroku Scheduler ou AWS Lambda pour exécuter le cron job à intervalle régulier.
-  async confirmTransaction(transactionId: string, status: 'pending'): Promise<void> {
+  // Renvois de la transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. 
+  async confirmTransaction(transactionId: string, status: 'approved' | 'denied'): Promise<void> {
+    const appId = process.env.Banque_App_ID;
+    const clientId = process.env.Banque_Client_ID;
 
+    const response = await fetch( 
+      `https://api.mathismathis.world/api/transaction/${transactionId}/completed`,
+      {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { 'Content-Type': 'application/json',
+          'App-ID': appId,
+          'Client-ID': clientId,
+         },
+        body: JSON.stringify({ status: status === 'approved' ? 'Approved' : 'Denied' }),
+      },
+    )
 
-    // return this.transactionRepository.createTransaction({
-    //   senderAccountId,
-    //   receiverAccountId,
-    //   amount: data.amount,
-    // });
+    const isCompleted = response.status === 200 ? 'approved - completed' : 'denied - completed';
+
+    await this.transactionRepository.confirmTransaction(transactionId, isCompleted);
+
+    if (response.status !== 200) {
+      throw new Error('Impossible de confirmer la transaction auprès de Mathis');
+    }
   }
   
-
-
   // Pour obtenir la liste des transactions entrantes et sortantes de l'utilisateur authentifié. Elle vérifie si l'utilisateur est authentifié et renvoie la liste des transactions.
   async getUserTransactions(userId: string): Promise<TransactionResponse[]> {
     return this.transactionRepository.getUserTransactions(userId);

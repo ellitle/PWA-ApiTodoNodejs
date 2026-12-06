@@ -52,7 +52,7 @@ export class TransactionRepository {
     });
   }
 
-  async confirmTransaction(transactionId: string, status: 'approved' | 'denied' | 'canceled'): Promise<void> {
+  async confirmTransaction(transactionId: string, status: 'approved - completed' | 'denied - completed' | 'canceled - completed' ): Promise<void> {
     const [result] = await db.update(transaction)
       .set({ status })
       .where(eq(transaction.id, transactionId));
