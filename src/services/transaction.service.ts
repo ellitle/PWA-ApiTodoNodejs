@@ -6,7 +6,7 @@ import { TransactionResponse } from '../types/transaction.types';
 
 export class TransactionService {
   constructor(
-    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'createTransaction' | 'confirmTransaction'> = new TransactionRepository(),
+    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'createTransaction' | 'confirmTransaction' | 'getPendingTransactions'> = new TransactionRepository(),
     private readonly accountRepository: Pick<AccountRepository, 'findByUserId'> = new AccountRepository(),
     private readonly userRepository: Pick<UserRepository, 'findByEmail'> = new UserRepository(),
   ) {}
@@ -84,6 +84,21 @@ export class TransactionService {
 
     if (response.status !== 200) {
       throw new Error('Impossible de confirmer la transaction auprès de Mathis');
+    }
+  }
+
+  // Pour traiter les transactions en attente. Elle récupère toutes les transactions en attente pour le compte destinataire (Mathis) et tente de les confirmer. Si une confirmation échoue, elle log l'erreur mais continue avec les autres transactions.
+  async processPendingTransactions(): Promise<void> {
+    const hotelEmail = process.env.HOTEL_EMAIL;
+    const receiverId = await this.findReceiverAccountId(hotelEmail!);
+    const pendingTransactions = await this.transactionRepository.getPendingTransactions(receiverId);
+
+    for (const { id } of pendingTransactions) {
+      try {
+        await this.confirmTransaction(id, 'approved');
+      } catch (error) {
+        console.error(`Échec de la confirmation de la transaction ${id}`, error);
+      }
     }
   }
   

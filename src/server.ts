@@ -6,12 +6,15 @@ import yaml from 'yamljs';
 import dotenv from 'dotenv';
 import path from 'path';
 
+import cron from 'node-cron';
+
 import { createHealthRoutes } from './routes/health.routes';
 import { errorHandler } from './middleware/error.middleware';
 import { createAuthRoutes } from './routes/auth.routes';
 import { createAccountRoutes } from './routes/account.routes';
 import { createTransactionRoutes } from './routes/transaction.routes';
 import { createHotelRoutes } from './routes/hotel.routes';
+import { TransactionService } from './services/transaction.service';
 
 dotenv.config();
 
@@ -53,9 +56,18 @@ process.on('unhandledRejection', (reason, promise) => {
   console.error('Unhandled Rejection at:', promise, 'reason:', reason);
 });
 
-
+const transactionService = new TransactionService();
 // Todo : add cron pour seduler les renvois des transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. On peut aussi utiliser un service comme Heroku Scheduler ou AWS Lambda pour exécuter le cron job à intervalle régulier.
+const task = cron.schedule('*/2 * * * *', async () => {
+  console.log('Récupération des transactions en attente pour confirmation vers Mathis...');
+  try {
+    await transactionService.processPendingTransactions();
+  } catch (error) {
+    console.error('Erreur dans la tâche de confirmation des transactions', error);
+  }
+}, { noOverlap: true });
 
+task.start();
 
 app.listen(port, () => {
   console.log(`🚀 Server is running on port ${port}`);

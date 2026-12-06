@@ -60,4 +60,13 @@ export class TransactionRepository {
       throw new Error('Impossible de mettre à jour la transaction');
     }
   }
+
+  async getPendingTransactions(receiverId: string): Promise<{ id: string }[]> {
+    return db.select({ id: transaction.id })
+    .from(transaction)
+    .where(and(
+      eq(transaction.receiverId, receiverId),
+      eq(transaction.status, 'pending'),
+    ));
+  }
 }
