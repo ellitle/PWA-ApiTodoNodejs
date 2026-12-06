@@ -19,7 +19,7 @@ export const isValid = (req: Request, res: Response, next: NextFunction): void =
   }
   res.locals.paymentRecipientEmail = isHotel
     ? process.env.Hotel_Email
-    : process.env.Quadrivago_Recipient_Email;
+    : process.env.Quadrivago_Email;
   next();
 };
 
