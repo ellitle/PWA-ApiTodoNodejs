@@ -53,12 +53,39 @@ export class TransactionRepository {
   }
 
   async confirmTransaction(transactionId: string, status: 'approved - completed' | 'denied - completed' | 'canceled - completed' ): Promise<void> {
-    const [result] = await db.update(transaction)
-      .set({ status })
-      .where(eq(transaction.id, transactionId));
-    if (result.affectedRows === 0) {
-      throw new Error('Impossible de mettre à jour la transaction');
-    }
+    await db.transaction(async (tx) => {
+      const [payment] = await tx.select({
+        senderId: transaction.senderId,
+        receiverId: transaction.receiverId,
+        amount: transaction.amount,
+      })
+        .from(transaction)
+        .where(and(
+          eq(transaction.id, transactionId),
+          eq(transaction.status, 'pending'),
+        ))
+        .for('update');
+  
+      if (!payment) {
+        throw new Error('Transaction introuvable ou déjà traitée');
+      }
+  
+      if (status === 'approved - completed') {
+        const amount = sql`CAST(${payment.amount} AS DECIMAL(15, 2))`;
+  
+        await tx.update(account)
+          .set({ balance: sql`${account.balance} - ${amount}` })
+          .where(eq(account.id, payment.senderId));
+  
+        await tx.update(account)
+          .set({ balance: sql`${account.balance} + ${amount}` })
+          .where(eq(account.id, payment.receiverId));
+      }
+  
+      await tx.update(transaction)
+        .set({ status })
+        .where(eq(transaction.id, transactionId));
+    });
   }
 
   // Pour obtenir la liste des transactions en attente pour un compte donné.
