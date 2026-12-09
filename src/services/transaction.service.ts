@@ -79,9 +79,9 @@ export class TransactionService {
       },
     )
 
-    const isCompleted = response.status === 200 ? 'approved - completed' : 'denied - completed';
+    const completionStatus = response.status === 200 ? 'approved - completed' : 'canceled - completed';
 
-    await this.transactionRepository.confirmTransaction(transactionId, isCompleted);
+    await this.transactionRepository.confirmTransaction(transactionId, completionStatus);
 
     if (response.status !== 200) {
       throw new Error(`Réponse HTTP ${response.status} ${response.statusText}`);
@@ -99,6 +99,10 @@ export class TransactionService {
         userId: '0a11f7ae-eada-4780-ae2f-bf586ff23fc0',
         baseUrl: 'https://emileleclerc.com',
       },
+      // {
+      //   userId: '0a11f7ae-eada-4780-ae2f-bf586ff23fc0',
+      //   baseUrl: 'https://gullox.com',
+      // },
     ];
 
     for (const { userId, baseUrl } of receivers) {
