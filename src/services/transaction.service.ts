@@ -60,13 +60,14 @@ export class TransactionService {
     });
   }
 
-  // Renvois de la transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. 
-  async confirmTransaction(transactionId: string, status: 'approved' | 'denied'): Promise<void> {
+  // Envoie le statut de la transaction au destinataire.
+  async confirmTransaction(transactionId: string, status: 'approved' | 'denied', baseUrl: string): Promise<void> {
+    const url = `${baseUrl}/api/transaction/${transactionId}/completed`;
     const appId = process.env.Banque_App_ID;
     const clientId = process.env.Banque_Client_ID;
 
     const response = await fetch( 
-      `https://api.mathismathis.world/api/transaction/${transactionId}/completed`,
+      url,
       {
         method: 'POST',
         redirect: 'manual',
@@ -83,33 +84,36 @@ export class TransactionService {
     await this.transactionRepository.confirmTransaction(transactionId, isCompleted);
 
     if (response.status !== 200) {
-      throw new Error(`Mathis a répondu HTTP ${response.status} ${response.statusText}`);
+      throw new Error(`Réponse HTTP ${response.status} ${response.statusText}`);
     }
   }
 
-  // Pour traiter les transactions en attente. Elle récupère toutes les transactions en attente pour le compte destinataire (Mathis) et tente de les confirmer. Si une confirmation échoue, elle log l'erreur mais continue avec les autres transactions.
+  // Traite les transactions en attente pour chaque destinataire.
   async processPendingTransactions(): Promise<void> {
-    const hotelEmail = process.env.Hotel_Email;
-    const quadrivagoEmail = process.env.Quadrivago_Email;
-    
-    if (!hotelEmail) {
-      throw new Error('Hotel_Email est manquant');
-    }
-    if (!quadrivagoEmail) {
-      throw new Error('Quadrivago_Email est manquant');
-    }
+    const receivers = [
+      {
+        userId: 'd39b45c8-d1dc-4beb-84b1-d022085c8205',
+        baseUrl: 'https://api.mathismathis.world',
+      },
+      {
+        userId: '0a11f7ae-eada-4780-ae2f-bf586ff23fc0',
+        baseUrl: 'https://emileleclerc.com',
+      },
+    ];
 
-    const receiverId = await this.findReceiverAccountId(hotelEmail);
+    for (const { userId, baseUrl } of receivers) {
+      const receiverId = await this.getSingleAccountId(userId);
+      const pendingTransactions = await this.transactionRepository.getPendingTransactions(receiverId);
 
-    const pendingTransactions = await this.transactionRepository.getPendingTransactions(receiverId);
-
-    for (const { id } of pendingTransactions) {
-      try {
-        await this.confirmTransaction(id, 'approved');
-      } catch (error) {
-        console.error(`Échec de la confirmation de la transaction ${id}`, error);
+      for (const { id } of pendingTransactions) {
+        try {
+          await this.confirmTransaction(id, 'approved', baseUrl);
+        } catch (error) {
+          console.error(`Échec de la confirmation de la transaction ${id}`, error);
+        }
       }
     }
+
   }
   
   // Pour obtenir la liste des transactions entrantes et sortantes de l'utilisateur authentifié. Elle vérifie si l'utilisateur est authentifié et renvoie la liste des transactions.

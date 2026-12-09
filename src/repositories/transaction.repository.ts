@@ -52,6 +52,7 @@ export class TransactionRepository {
     });
   }
 
+  // Shoutout Quentin pour les transaction SQL avec Drizzle ORM. La méthode confirmTransaction confirme une transaction en attente. Elle met à jour le statut de la transaction dans la base de données si la transaction est approuvée et met également à jour les soldes des comptes émetteur et destinataire.
   async confirmTransaction(transactionId: string, status: 'approved - completed' | 'denied - completed' | 'canceled - completed' ): Promise<void> {
     await db.transaction(async (tx) => {
       const [payment] = await tx.select({
