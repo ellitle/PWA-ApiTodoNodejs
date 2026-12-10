@@ -1,8 +1,6 @@
 import type { transaction } from '../db/schema';
 import type { LoginUserRequest } from './user.types';
 
-export type TransactionResponse = typeof transaction.$inferSelect;
-
 export type CreateTransactionRequest = LoginUserRequest & {
   amount: string;
 };
@@ -20,4 +18,14 @@ export type ConfirmTransactionRequest = {
 export type ConfirmTransactionResponse = {
   transactionId: string;
   status: 'success' | 'denied' | 'canceled';
+};
+
+type TransactionParticipant = {
+  firstName: string;
+  lastName: string;
+};
+
+export type TransactionResponse = typeof transaction.$inferSelect & {
+  sender: TransactionParticipant;
+  receiver: TransactionParticipant;
 };

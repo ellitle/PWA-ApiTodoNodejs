@@ -1,19 +1,35 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql, getTableColumns } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import { db } from '../db/connection';
-import { account, transaction } from '../db/schema';
+import { account, transaction, users } from '../db/schema';
 import { TransactionResponse, TransferAccounts } from '../types/transaction.types';
 
 const maxAccountBalance = '100000000.00'; // 100 millions because why not (I like money) aussi la DB est en DECIMAL(15, 2)
 
 export class TransactionRepository {
+  // Pour les besoins de la cause et une grande volonte de someil aujourd'hui, j'ai fait le joins sql avec l'AI ici :
+  // https://chatgpt.com/s/cx_6b1a2a46d8ac81919279a3568a721ba4
   async getUserTransactions(userId: string): Promise<TransactionResponse[]> {
-    const accountIds = db.select({ id: account.id }).from(account).where(eq(account.userId, userId));
-
-    return db.select().from(transaction).where(or(
-      inArray(transaction.senderId, accountIds),
-      inArray(transaction.receiverId, accountIds),
-    ));
+    const senderAccount = alias(account, 'sender_account');
+    const receiverAccount = alias(account, 'receiver_account');
+    const sender = alias(users, 'sender_user');
+    const receiver = alias(users, 'receiver_user');
+  
+    return db
+      .select({
+        ...getTableColumns(transaction),
+        sender: { firstName: sender.firstName, lastName: sender.lastName },
+        receiver: { firstName: receiver.firstName, lastName: receiver.lastName },
+      })
+      .from(transaction)
+      .innerJoin(senderAccount, eq(transaction.senderId, senderAccount.id))
+      .innerJoin(receiverAccount, eq(transaction.receiverId, receiverAccount.id))
+      .innerJoin(sender, eq(senderAccount.userId, sender.id))
+      .innerJoin(receiver, eq(receiverAccount.userId, receiver.id))
+      .where(
+        or(eq(senderAccount.userId, userId), eq(receiverAccount.userId, userId)),
+      );
   }
 
   async createTransaction({ senderAccountId, receiverAccountId, amount }: TransferAccounts): Promise<string> {
