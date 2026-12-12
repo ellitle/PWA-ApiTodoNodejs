@@ -8,7 +8,7 @@ export const createTransactionRoutes = (): Router => {
 
   router.get('/transactions/recipient', transactionController.findReceiver);
   router.get('/transactions/getTransactions', transactionController.getUserTransactions);
+  router.get('/transactions/getAllTransactions', transactionController.getAllTransactions);
   router.post('/transactions/payment', isValid, transactionController.createTransaction);
   return router;
 };
-  

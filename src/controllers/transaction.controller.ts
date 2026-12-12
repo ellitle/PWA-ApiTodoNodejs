@@ -40,6 +40,16 @@ export class TransactionController {
         }
     };
 
+    getAllTransactions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const userId = this.getAuthenticatedUserId(req);
+            const transactions = await transactionService.getAllTransactions(userId);
+            res.status(200).json(transactions);
+        } catch (error) {
+            next(error);
+        }
+    };
+
     // Crée une transaction entre deux comptes et renvoie son identifiant.
     createTransaction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {

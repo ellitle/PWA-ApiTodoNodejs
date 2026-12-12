@@ -1,4 +1,4 @@
-import { mysqlTable, varchar, timestamp, decimal } from 'drizzle-orm/mysql-core';
+import { mysqlTable, varchar, timestamp, decimal, mysqlEnum } from 'drizzle-orm/mysql-core';
 
 // On défini le schéma ici. C'est ce qui sera utilisé pour créer la table dans la base de données.
 // On utilise les types de Drizzle pour définir les colonnes de la table.
@@ -11,6 +11,7 @@ export const users = mysqlTable('users', {
   firstName: varchar('firstName', { length: 100 }).notNull(),
   email: varchar('email', { length: 254 }).notNull().unique(),
   passwordHash: varchar('passwordHash', { length: 255 }).notNull(),
+  role: mysqlEnum('role', ['user', 'admin']).notNull().default('user'),
   createdAt: timestamp('createdAt').defaultNow().notNull(),
 });
 

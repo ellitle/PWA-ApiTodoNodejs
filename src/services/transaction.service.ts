@@ -6,9 +6,9 @@ import { TransactionResponse } from '../types/transaction.types';
 
 export class TransactionService {
   constructor(
-    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'createTransaction' | 'confirmTransaction' | 'getPendingTransactions'> = new TransactionRepository(),
+    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'getAllTransactions' | 'createTransaction' | 'confirmTransaction' | 'getPendingTransactions'> = new TransactionRepository(),
     private readonly accountRepository: Pick<AccountRepository, 'findByUserId'> = new AccountRepository(),
-    private readonly userRepository: Pick<UserRepository, 'findByEmail'> = new UserRepository(),
+    private readonly userRepository: Pick<UserRepository, 'findByEmail' | 'findById'> = new UserRepository(),
   ) {}
 
   // Cette méthode est privée car elle est utilisée uniquement à l'intérieur de la classe TransactionService pour obtenir l'identifiant d'un compte unique associé à un utilisateur donné. Elle vérifie si l'utilisateur a exactement un compte et renvoie son identifiant. Si aucun compte n'est trouvé ou si plusieurs comptes sont trouvés, elle lance une erreur appropriée.
@@ -123,5 +123,14 @@ export class TransactionService {
   // Pour obtenir la liste des transactions entrantes et sortantes de l'utilisateur authentifié. Elle vérifie si l'utilisateur est authentifié et renvoie la liste des transactions.
   async getUserTransactions(userId: string): Promise<TransactionResponse[]> {
     return this.transactionRepository.getUserTransactions(userId);
+  }
+
+  async getAllTransactions(userId: string): Promise<TransactionResponse[]> {
+    const user = await this.userRepository.findById(userId);
+    if (user?.role !== 'admin') {
+      throw Object.assign(new Error('Vous devez être admin pour avoir accès'), { statusCode: 403 });
+    }
+
+    return this.transactionRepository.getAllTransactions();
   }
 }

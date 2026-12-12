@@ -41,13 +41,14 @@ export class UserRepository {
     });
   }
 
-  private mapToUser(row: any): User {
+  private mapToUser(row: typeof users.$inferSelect): User {
     return {
       id: row.id,
       lastName: row.lastName,
       firstName: row.firstName,
       email: row.email,
       passwordHash: row.passwordHash,
+      role: row.role,
       createdAt: row.createdAt
     };
   }

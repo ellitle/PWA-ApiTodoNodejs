@@ -6,13 +6,23 @@ import { account, transaction, users } from '../db/schema';
 import { TransactionResponse, TransferAccounts } from '../types/transaction.types';
 
 const maxAccountBalance = '100000000.00'; // 100 millions because why not (I like money) aussi la DB est en DECIMAL(15, 2)
+const senderAccount = alias(account, 'sender_account');
+const receiverAccount = alias(account, 'receiver_account');
 
 export class TransactionRepository {
   // Pour les besoins de la cause et une grande volonte de someil aujourd'hui, j'ai fait le joins sql avec l'AI ici :
   // https://chatgpt.com/s/cx_6b1a2a46d8ac81919279a3568a721ba4
   async getUserTransactions(userId: string): Promise<TransactionResponse[]> {
-    const senderAccount = alias(account, 'sender_account');
-    const receiverAccount = alias(account, 'receiver_account');
+    return this.selectTransactions().where(
+      or(eq(senderAccount.userId, userId), eq(receiverAccount.userId, userId)),
+    );
+  }
+
+  async getAllTransactions(): Promise<TransactionResponse[]> {
+    return this.selectTransactions();
+  }
+
+  private selectTransactions() {
     const sender = alias(users, 'sender_user');
     const receiver = alias(users, 'receiver_user');
   
@@ -26,10 +36,7 @@ export class TransactionRepository {
       .innerJoin(senderAccount, eq(transaction.senderId, senderAccount.id))
       .innerJoin(receiverAccount, eq(transaction.receiverId, receiverAccount.id))
       .innerJoin(sender, eq(senderAccount.userId, sender.id))
-      .innerJoin(receiver, eq(receiverAccount.userId, receiver.id))
-      .where(
-        or(eq(senderAccount.userId, userId), eq(receiverAccount.userId, userId)),
-      );
+      .innerJoin(receiver, eq(receiverAccount.userId, receiver.id));
   }
 
   async createTransaction({ senderAccountId, receiverAccountId, amount }: TransferAccounts): Promise<string> {

@@ -1,3 +1,5 @@
+import type { users } from '../db/schema';
+
 export interface User {
     id: string;
     lastName: string;
@@ -5,6 +7,7 @@ export interface User {
     email: string;
     passwordHash: string;
     createdAt: Date;
+    role: (typeof users.$inferSelect)['role'];
 }
 
 export interface NewUser {
