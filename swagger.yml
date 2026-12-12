@@ -201,6 +201,52 @@ paths:
           description: Missing, invalid or expired bearer token
         '403':
           description: The authenticated user does not have the admin role in the database
+  /transfer:
+    post:
+      summary: Transfer funds immediately from the authenticated user's account
+      tags:
+        - Transactions
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, amount]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  description: Recipient's email address
+                amount:
+                  type: string
+                  description: Positive amount with two decimal places
+                  example: '25.00'
+      responses:
+        '201':
+          description: Transfer completed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [transactionId, status]
+                properties:
+                  transactionId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: ['approved - completed']
+        '400':
+          description: Invalid email or amount, or matching accounts
+        '401':
+          description: Missing, invalid or expired bearer token
+        '404':
+          description: Sender or recipient account unavailable
+        '409':
+          description: Multiple accounts for a user, insufficient funds or recipient balance limit exceeded
   /transactions/payment:
     post:
       summary: Create a pending payment to the account configured for the partner

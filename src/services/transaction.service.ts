@@ -2,11 +2,11 @@ import NotFoundError from '../errors/NotFoundError';
 import { AccountRepository } from '../repositories/account.repository';
 import { TransactionRepository } from '../repositories/transaction.repository';
 import { UserRepository } from '../repositories/user.repository';
-import { TransactionResponse } from '../types/transaction.types';
+import { TransactionResponse, TransferAccounts } from '../types/transaction.types';
 
 export class TransactionService {
   constructor(
-    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'getAllTransactions' | 'createTransaction' | 'confirmTransaction' | 'getPendingTransactions'> = new TransactionRepository(),
+    private readonly transactionRepository: Pick<TransactionRepository, 'getUserTransactions' | 'getAllTransactions' | 'createTransaction' | 'transfer' | 'confirmTransaction' | 'getPendingTransactions'> = new TransactionRepository(),
     private readonly accountRepository: Pick<AccountRepository, 'findByUserId'> = new AccountRepository(),
     private readonly userRepository: Pick<UserRepository, 'findByEmail' | 'findById'> = new UserRepository(),
   ) {}
@@ -47,17 +47,26 @@ export class TransactionService {
   }
 
   async createTransaction(senderUserId: string, receiverEmail: string, amount: string): Promise<string> {
+    const accounts = await this.resolveTransferAccounts(senderUserId, receiverEmail);
+    return this.transactionRepository.createTransaction({ ...accounts, amount });
+  }
+
+  async transfer(senderUserId: string, receiverEmail: string, amount: string): Promise<string> {
+    const accounts = await this.resolveTransferAccounts(senderUserId, receiverEmail);
+    return this.transactionRepository.transfer({ ...accounts, amount });
+  }
+
+  private async resolveTransferAccounts(
+    senderUserId: string,
+    receiverEmail: string,
+  ): Promise<Omit<TransferAccounts, 'amount'>> {
     const senderAccountId = await this.getSingleAccountId(senderUserId);
     const receiverAccountId = await this.findReceiverAccountId(receiverEmail);
     if (senderAccountId === receiverAccountId) {
       throw Object.assign(new Error('Les comptes doivent être différents'), { statusCode: 400 });
     }
 
-    return this.transactionRepository.createTransaction({
-      senderAccountId,
-      receiverAccountId,
-      amount,
-    });
+    return { senderAccountId, receiverAccountId };
   }
 
   // Envoie le statut de la transaction au destinataire.

@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken';
 const transactionService = new TransactionService();
 const authService = new AuthService();
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const amountPattern = /^(0|[1-9]\d{0,12})\.\d{2}$/;
 
 export class TransactionController {
     // Pour trouver le compte destinataire par email. Elle vérifie si l'email est valide et si un compte correspondant est trouvé. Si tout est correct, elle renvoie l'identifiant du compte.
@@ -66,7 +67,7 @@ export class TransactionController {
             }
 
             // Validation regex !/^(0|[1-9]\d{0,12})\.\d{2}$/ trouve avec l'AI afin d'assurer un montant positif sinon on pourrait voler de l'argent aux autres avec un virement negatif.
-            if (typeof amount !== 'string' || !/^(0|[1-9]\d{0,12})\.\d{2}$/.test(amount) || amount === '0.00') {
+            if (typeof amount !== 'string' || !amountPattern.test(amount) || amount === '0.00') {
                 res.status(400).json({ error: 'Le montant doit être positif et comporter deux décimales' });
                 return;
             }
@@ -85,6 +86,28 @@ export class TransactionController {
                 res.status(401).json({ error: 'Courriel ou mot de passe invalide' });
                 return;
             }
+            next(error);
+        }
+    };
+
+    transfer = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+        try {
+            const senderUserId = this.getAuthenticatedUserId(req);
+            const { email, amount } = req.body ?? {};
+
+            if (typeof email !== 'string' || !emailPattern.test(email.trim())) {
+                res.status(400).json({ error: 'Courriel invalide' });
+                return;
+            }
+
+            if (typeof amount !== 'string' || !amountPattern.test(amount) || amount === '0.00') {
+                res.status(400).json({ error: 'Le montant doit être positif et comporter deux décimales' });
+                return;
+            }
+
+            const transactionId = await transactionService.transfer(senderUserId, email.trim(), amount);
+            res.status(201).json({ transactionId, status: 'approved - completed' });
+        } catch (error) {
             next(error);
         }
     };

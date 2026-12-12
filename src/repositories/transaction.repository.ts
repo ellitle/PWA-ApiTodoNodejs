@@ -75,6 +75,43 @@ export class TransactionRepository {
     });
   }
 
+  async transfer({ senderAccountId, receiverAccountId, amount }: TransferAccounts): Promise<string> {
+    const transactionId = randomUUID();
+    const transferAmount = sql`CAST(${amount} AS DECIMAL(15, 2))`;
+
+    return db.transaction(async (tx) => {
+      const [debit] = await tx.update(account)
+        .set({ balance: sql`${account.balance} - ${transferAmount}` })
+        .where(and(
+          eq(account.id, senderAccountId),
+          sql`${account.balance} >= ${transferAmount}`,
+        ));
+      if (debit.affectedRows === 0) {
+        throw Object.assign(new Error('Vous êtes trop pauvre'), { statusCode: 409 });
+      }
+
+      const [credit] = await tx.update(account)
+        .set({ balance: sql`${account.balance} + ${transferAmount}` })
+        .where(and(
+          eq(account.id, receiverAccountId),
+          sql`${account.balance} + ${transferAmount} <= CAST(${maxAccountBalance} AS DECIMAL(15, 2))`,
+        ));
+      if (credit.affectedRows === 0) {
+        throw Object.assign(new Error('Erreur avec le destinataire'), { statusCode: 409 });
+      }
+
+      await tx.insert(transaction).values({
+        id: transactionId,
+        senderId: senderAccountId,
+        receiverId: receiverAccountId,
+        amount,
+        status: 'completed',
+      });
+
+      return transactionId;
+    });
+  }
+
   // Shoutout Quentin pour les transaction SQL avec Drizzle ORM. La méthode confirmTransaction confirme une transaction en attente. Elle met à jour le statut de la transaction dans la base de données si la transaction est approuvée et met également à jour les soldes des comptes émetteur et destinataire.
   async confirmTransaction(transactionId: string, status: 'approved - completed' | 'denied - completed' | 'canceled - completed' ): Promise<void> {
     await db.transaction(async (tx) => {
