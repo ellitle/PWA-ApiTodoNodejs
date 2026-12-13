@@ -45,6 +45,7 @@ after(() => db.$client.end());
 // });
 
 // Test de virement entre deux comptes cree pour les tests
+// Assister de l'AI pour la structure du test et la suppression des comptes apres le test
 describe('POST /api/transfer', () => {
   it('Faire une virement de 5000$ avec 2 nouveaux comptes de test', async (t) => {
     const senderEmail = 'testVirement1@test.com';
