@@ -57,7 +57,8 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 const transactionService = new TransactionService();
-// Todo : add cron pour seduler les renvois des transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. On peut aussi utiliser un service comme Heroku Scheduler ou AWS Lambda pour exécuter le cron job à intervalle régulier.
+// Todo : add cron pour seduler les renvois des transactions vers Mathis avec le transactionId et le status de la transaction. On peut utiliser node-cron pour ça. On peut créer un fichier cron.ts et l'importer ici pour l'exécuter au démarrage du serveur. On peut aussi utiliser un service comme Heroku Scheduler ou AWS Lambda pour exécuter le cron job à intervalle régulier. 
+// Merci a Thomas pour la doc et l'aide pour le cron.
 const task = cron.schedule('*/1 * * * *', async () => {
   console.log('Récupération des transactions pending...');
   try {
